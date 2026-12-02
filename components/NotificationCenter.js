@@ -97,17 +97,19 @@ export default function NotificationCenter({role='viewer'}){
           read('smd2_finding_updates','id,finding_id,status,created_at'),
           read('smd2_no_buy_decisions','id,supplier_id,decision,decided_at'),
           read('smd2_company_legal_register','id,company_id,document_type,document_number,valid_until'),
+          read('spatial_layers','id,company_id,layer_name,layer_type,monitoring_date'),
+          read('smd2_disturbance_reviews','id,layer_id,status,pic,due_date,created_at'),
           fetchAllRows(()=>supabase.from('smd2_kpi_observations').select('id,company_id,period_month,metric_code,actual,target,created_at').eq('period_month',new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit'}).formatToParts(new Date()).filter(p=>p.type==='year'||p.type==='month').map(p=>p.value).join('-')+'-01'))
         ]);
         if(pairs.some(r=>r.error))throw Error('Additional module alerts are unavailable.');
-        const [findings,updates,decisions,legal,kpis]=pairs.map(r=>r.data);
+        const [findings,updates,decisions,legal,layers,disturbanceReviews,kpis]=pairs.map(r=>r.data);
         const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit'}).formatToParts(new Date());
         const period=parts.find(p=>p.type==='year').value+'-'+parts.find(p=>p.type==='month').value;
-        const m=moduleMetrics({findings,updates,decisions,legal,kpis,companies:companies.data,audits:audits.data,suppliers:suppliers.data,risks:risk.data,links:[],layers:[],documents:[]},'',period);
+        const m=moduleMetrics({findings,updates,decisions,legal,kpis,companies:companies.data,audits:audits.data,suppliers:suppliers.data,risks:risk.data,links:[],layers,disturbanceReviews,documents:[]},'',period);
         next.push(...m.notices);
       }
       next.sort((x,y)=>(PRIORITY_RANK[x.priority]??9)-(PRIORITY_RANK[y.priority]??9));
-      setAlerts(next.filter(a=>canAccessPath(role,a.href)).slice(0,100));
+      setAlerts(next.filter(a=>canAccessPath(role,a.href.split('?')[0])).slice(0,100));
     }catch(e){setAlerts([]);setError(e.message||'Attention data unavailable.');}finally{running.current=false;setLoading(false)}
   }
 
