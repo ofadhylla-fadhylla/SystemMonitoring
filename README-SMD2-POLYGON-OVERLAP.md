@@ -1,0 +1,5 @@
+# GeoWatch local polygon area analysis
+- PostGIS 3.3.7 enabled in extensions schema; migration smd2_postgis_polygon_overlap_analysis adds admin-only, security-invoker RPC.
+- Choose one assigned company/supplier boundary layer and 1–10 matching deforestation polygon layers. All matching polygon features unioned before clipping; holes preserved, invalid polygons rejected. Point observations excluded, point-only input rejected. Spheroidal geography area in hectares after planar WGS84 overlay. Limited to Indonesia extent, 100,000 total vertices, 10,000 features per layer. User chooses relevant dates/versions; results not a time series or proof of forest loss. No external data transmission, no persisted calculations; downloadable CSV.
+- SQL synthetic rollback tests: half-boundary overlap (~246.18 ha), duplicate polygons not double counted, points excluded, point-only rejected, assessor denied; anonymous execution denied. No test rows retained.
+- Existing GFW integration still requires GFW_API_KEY; no boundary data yet. Actual browser UAT and real polygons required before release.
