@@ -26,3 +26,10 @@ assert.equal(outcome({sources:[{key:'sbtn_baseline',status:'MATCH',covered:true}
 assert.equal(outcome({sources:[{key:'peat',status:'MATCH',covered:false}]}).risk,'Review');
 assert.match(sourceLabel({key:'sbtn_baseline',status:'MATCH',covered:true},false),/natural terdeteksi/);
 console.log('public raster, coverage, SBTN derived screening, risk and merge tests passed');
+
+import {rasterGroups} from '../lib/rasterBatch.js';
+const items=Array.from({length:400},()=>({geometry:square}));
+assert.equal(rasterGroups(items).length,20);
+assert.deepEqual(rasterGroups(items.slice(0,21)).map(g=>g.length),[20,1]);
+assert.deepEqual(rasterGroups(items).flat(),items);
+assert.equal(rasterGroups([items[0],{geometry:{type:'Point',coordinates:[120,-1]}}]).length,2);
