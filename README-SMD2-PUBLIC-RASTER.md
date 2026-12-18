@@ -1,0 +1,11 @@
+# GeoWatch — public raster screening
+- Upload polygons or submit a point using the existing GeoWatch flow; administrator-only.
+- By default the server queries native source raster windows, not national downloads. Only tile/range access requests go to the data hosts; exact plot geometry is processed in the application. OSM basemap requests remain unchanged. Disable the checkbox to use registered local masters only.
+- Hansen Global Forest Change 2025 v1.13 loss years 2021–2025 and land/water/no-data coverage. Tree-cover loss is not conclusive conversion to agriculture.
+- JRC TMF v1.2025 first deforestation/degradation year, public Epoch/Source Cooperative mirror, with annual class coverage. First-event rasters are not a full recurrent-event history.
+- JRC Global Forest Cover 2020 V4 baseline is forest extent, not loss.
+- The annual layers have data through 2025-12-31; an incomplete year/2026 is explicitly flagged. NoData, water/out-of-domain masks, missing tiles, short periods, timeouts and no sampled centers are not treated as complete no-loss. A point provides evidence at the point only.
+- Estimated area uses native pixel centers and ellipsoidal whole-pixel area; not exact clipped polygon area. Raster outlines are schematic. Positive source evidence overrides negative; areas across sources are never added. Limits: 20 plots per user per UTC day; 20,000 vertices, 0.35-degree bbox and 2.5M native window pixels per source tile. Split larger plots into blocks. Detailed overlays capped at 900 runs per source.
+- Apply SUPABASE-SMD2-PUBLIC-RASTER.sql before deploying; admin authorization and RLS remain in place. No new API keys or paid subscription. Upstream availability is not guaranteed.
+- BRWA, WDPA, peat and SBTN still require properly licensed local masters or independently verified connectors. Current-year alerts and visual before/after still need further integration or manual evidence; no automatic EUDR compliance claim.
+- Test: `node scripts/test-public-raster.mjs` after npm install (Node 22+). A small non-company test polygon in Sumatra on 2025-12-31 yielded Hansen 8 pixels (~0.6153 ha), JRC deforestation 1 (~0.0894 ha), JRC degradation 0, JRC 2020 forest 0. This was an actual local source read, not a verified company result.

@@ -18,6 +18,7 @@
     "tesseract.js": "7.0.0",
     "tesseract.js-core": "7.0.0",
     "@tesseract.js-data/eng": "1.0.0",
-    "@tesseract.js-data/ind": "1.0.0"
+    "@tesseract.js-data/ind": "1.0.0",
+    "geotiff": "3.0.0"
   }
 }
