@@ -20,7 +20,7 @@ export async function POST(req){
    if(rasterGroups(geometries.map(geometry=>({geometry}))).length!==1)throw Error('Ukuran kelompok plot terlalu besar.');
    years(input.end);if(input.end>new Date().toISOString().slice(0,10))throw Error('Tanggal analisis melebihi hari ini.');}
   catch(e){throw new RequestError(400,e.message||'Geometri atau tanggal tidak valid.');}
-  await reserve(db,'raster',20);
+  await reserve(db,'raster',100);
   const results=await analyzeBatch(geometries,input.end,{timeout:Math.max(1,45000-(Date.now()-started))});
   // Keep numeric results even if a detailed map would exceed the response limit.
   let remaining=3000000;
