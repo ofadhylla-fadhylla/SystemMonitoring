@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {geometryInfo,nominalTiles,pixelHa,years,scanWindow} from '../lib/publicRaster.js';
-import {mergeRaster,sourceLabel,outcome} from '../lib/plotScreening.js';
+import {mergeRaster,sourceLabel,outcome,SOURCES} from '../lib/plotScreening.js';
 const square={type:'Polygon',coordinates:[[[100,-1],[100.001,-1],[100.001,-.999],[100,-.999],[100,-1]]]};
 const info=geometryInfo(square);assert.equal(nominalTiles(info)[0].hansen,'00N_100E');
 assert.equal(years('2026-12-18'),2025);assert.equal(years('2025-07-01'),2024);
@@ -16,4 +16,13 @@ const remote={version:'t',sources:[{key:'gfw',status:'MATCH',covered:false,area_
 const merged=mergeRaster(local,remote);assert.equal(merged.sources[0].status,'MATCH');assert.equal(merged.sources[1].status,'NO_MATCH');assert.equal(outcome(merged).risk,'High');
 assert.match(sourceLabel(merged.sources[0],false),/parsial/);
 assert.equal(outcome({sources:[]}).risk,'Incomplete');
-console.log('public raster, coverage, risk and merge tests passed');
+const cls=new Uint8Array(16).fill(12);cls[0]=2;cls[1]=9;cls[2]=0;
+const combined=scanWindow(info,grid,[0,0,4,4],loss,mask,'sbtn',2025,[100,-10,110,0],cls);
+assert.equal(combined.valid,14);assert.equal(combined.matched,1);
+const baseline=scanWindow(info,grid,[0,0,4,4],cls,null,'sbtn_baseline',2025,[100,-10,110,0]);
+assert.equal(baseline.valid,15);assert.equal(baseline.matched,2);
+assert.ok(!SOURCES.some(s=>s[0]==='wdpa'));assert.ok(SOURCES.some(s=>s[0]==='sbtn_baseline'));
+assert.equal(outcome({sources:[{key:'sbtn_baseline',status:'MATCH',covered:true}]}).risk,'Incomplete');
+assert.equal(outcome({sources:[{key:'peat',status:'MATCH',covered:false}]}).risk,'Review');
+assert.match(sourceLabel({key:'sbtn_baseline',status:'MATCH',covered:true},false),/natural terdeteksi/);
+console.log('public raster, coverage, SBTN derived screening, risk and merge tests passed');
