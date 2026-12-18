@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import {SpatialDraft,createSpatialDraft} from '../lib/spatialDraft';
 import Sidebar from './Sidebar';
 import NotificationCenter from './NotificationCenter';
 import { supabase, getSupabaseConfigError } from '../lib/supabaseClient';
@@ -13,6 +14,9 @@ export default function AuthGate({ children }) {
   const router = useRouter();
   const isLogin = pathname === '/login';
 
+  const [draft,setDraft]=useState(createSpatialDraft);
+  const owner=useRef(null);
+  const currentDraft=useRef(draft);
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState(null);
   const [dbProfile, setDbProfile] = useState(null);
@@ -30,9 +34,18 @@ export default function AuthGate({ children }) {
       return;
     }
 
+    function changeOwner(user) {
+      const id=user?.id||null;
+      if(owner.current===id)return;
+      currentDraft.current.dispose();
+      currentDraft.current=createSpatialDraft();
+      setDraft(currentDraft.current);
+      owner.current=id;
+    }
     async function hydrate(currentSession) {
       if (!active) return;
       const attempt=++generation;
+      changeOwner(currentSession?.user);
       setError('');
       setSession(currentSession || null);
       setDbProfile(null);
@@ -86,6 +99,7 @@ export default function AuthGate({ children }) {
     start();
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      changeOwner(nextSession?.user);
       setLoading(true);
       // Defer database requests outside Supabase's auth callback.
       setTimeout(()=>{if(active)hydrate(nextSession).catch(()=>{if(active){setError('Hak akses tidak dapat diverifikasi. Muat ulang halaman.');setLoading(false);}});},0);
@@ -172,7 +186,7 @@ export default function AuthGate({ children }) {
             </button>
           </div>
         </header>
-        {allowedPath ? children : (
+        {allowedPath ? <SpatialDraft.Provider value={draft}>{children}</SpatialDraft.Provider> : (
           <div className="page-wrap">
             <div className="panel" style={{maxWidth:720,margin:'40px auto',textAlign:'center',padding:32}}>
               <div className="eyebrow">ACCESS CONTROL</div>
