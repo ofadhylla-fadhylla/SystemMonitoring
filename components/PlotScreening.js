@@ -1,4 +1,5 @@
 'use client';
+import {imageFocus,renderPair,pairPage} from '../lib/plotImages';
 import {MAX_PLOTS,rasterGroups} from '../lib/rasterBatch';
 import {SpatialDraft,useSpatialField} from '../lib/spatialDraft';
 import {useContext,useEffect,useMemo,useRef,useState} from 'react';
@@ -72,7 +73,12 @@ export default function PlotScreening({scope,layers,onRefresh,companyName,siteNa
  const draft=useContext(SpatialDraft);
  const [admin,setAdmin]=useState(null),[mode,setMode]=useSpatialField(scope+'/mode','polygon'),[name,setName]=useSpatialField(scope+'/name',''),[lat,setLat]=useSpatialField(scope+'/lat',''),[lon,setLon]=useSpatialField(scope+'/lon',''),[ha,setHa]=useSpatialField(scope+'/ha',''),[plots,setPlots]=useSpatialField(scope+'/plots',[]),[results,setResults]=useSpatialField(scope+'/results',[]),[end,setEnd]=useSpatialField(scope+'/end',today()),[autoRaster,setAutoRaster]=useSpatialField(scope+'/autoRaster',true),[busy,setBusy]=useSpatialField(scope+'/busy',false),[error,setError]=useSpatialField(scope+'/error',''),[uploadInfo,setUploadInfo]=useSpatialField(scope+'/uploadInfo',''),[focus,setFocus]=useSpatialField(scope+'/focus',''),[query,setQuery]=useSpatialField(scope+'/query',''),[review,setReview]=useSpatialField(scope+'/review',false),[reportBusy,setReportBusy]=useSpatialField(scope+'/reportBusy',false),[before,setBefore]=useSpatialField(scope+'/before',null),[after,setAfter]=useSpatialField(scope+'/after',null),[beforeDate,setBeforeDate]=useSpatialField(scope+'/beforeDate',''),[afterDate,setAfterDate]=useSpatialField(scope+'/afterDate',''),[evidenceRef,setEvidenceRef]=useSpatialField(scope+'/evidenceRef','');
  useEffect(()=>{let alive=true;supabase.rpc('smd_is_admin').then(r=>{if(alive)setAdmin(!r.error&&r.data===true)});return()=>{alive=false}},[]);
- const reset=()=>{setResults([]);setReview(false)};
+ const [pairs,setPairs]=useSpatialField(scope+'/sentinel',[]);
+ const [pick,setPick]=useSpatialField(scope+'/imagePlot','');
+ const [fetching,setFetching]=useSpatialField(scope+'/imageBusy',false);
+ const [imageMessage,setImageMessage]=useSpatialField(scope+'/imageMessage','');
+ const [approved,setApproved]=useState('');
+ const reset=()=>{setPairs([]);setImageMessage('');setApproved('');setResults([]);setReview(false)};
  function add(items){if(plots.length+items.length>MAX_PLOTS)throw Error('Maksimum '+MAX_PLOTS+' plot per analisis.');setPlots(old=>[...old,...items]);reset();setFocus(items[0]?.id||'')}
  async function upload(e){const file=e.target.files?.[0];e.target.value='';if(!file||busy)return;setError('');setUploadInfo('');try{const geo=await importLayer(file,'company_boundary');if(geo.features.some(f=>getCoordinates(f.geometry).some(([x,y])=>x<90||x>145||y< -15||y>10)))throw Error('Koordinat hasil impor di luar cakupan Indonesia. Periksa CRS/.prj file.');add(geo.features.map((f,i)=>({id:crypto.randomUUID(),name:labelOf(f.properties||{},i),geometry:f.geometry,tt:String(f.properties?.TT??f.properties?.tahun_tanam??''),declared:null})));setUploadInfo(file.name+' · '+geo.features.length+' plot dibaca; koordinat WGS84 siap dianalisis.');}catch(err){setError(err.message)}}
  function point(e){e.preventDefault();setError('');try{const a=Number(ha),x=Number(lon),y=Number(lat);if(!name.trim()||!lat.trim()||!lon.trim()||!ha.trim()||!Number.isFinite(a)||a<=0||a>=4||!Number.isFinite(x)||!Number.isFinite(y)||x<90||x>145||y< -15||y>10)throw Error('Isi nama, area (>0 hingga <4 ha), latitude dan longitude Indonesia yang valid.');add([{id:crypto.randomUUID(),name:name.trim(),geometry:{type:'Point',coordinates:[x,y]},declared:a,tt:''}]);setName('');setLat('');setLon('');setHa('')}catch(err){setError(err.message)}}
@@ -131,12 +137,37 @@ export default function PlotScreening({scope,layers,onRefresh,companyName,siteNa
  }
  const rows=useMemo(()=>plots.filter(p=>p.name.toLowerCase().includes(query.toLowerCase())).map(p=>({p,r:results.find(x=>x.id===p.id)})),[plots,results,query]);
  const complete=plots.length>0&&results.length===plots.length&&results.every(x=>!!x.result&&!x.error);
+ const choices=useMemo(()=>plots.flatMap(p=>{
+  const result=results.find(r=>r.id===p.id)?.result;
+  return result?[{plot:p,target:imageFocus(p,result)}]:[];
+ }).sort((a,b)=>a.target.priority-b.target.priority),[plots,results]);
+ const selected=choices.find(c=>c.plot.id===pick)||choices[0];
+ const consentId=selected?[selected.plot.id,selected.target.longitude,selected.target.latitude,end].join('|'):'';
+ const currentPairs=pairs.filter(pair=>choices.some(c=>c.plot.id===pair.id&&c.target.latitude===pair.latitude&&c.target.longitude===pair.longitude&&c.target.label===pair.label)&&pair.end===end);
+ async function compare(){
+  if(!selected||!complete||approved!==consentId||fetching||busy||admin!==true)return;
+  setFetching(true);setImageMessage('');setApproved('');setReview(false);
+  try{
+   const {plot,target}=selected;
+   const session=await supabase.auth.getSession();
+   if(!draft.active())return;
+   const token=session.data.session?.access_token;
+   if(!token)throw Error('Login diperlukan.');
+   const response=await fetch('/api/plot-imagery',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({latitude:target.latitude,longitude:target.longitude,end,consent:true}),signal:AbortSignal.timeout(60000)});
+   if(response.status===429)throw Error('Kuota pencarian citra hari ini habis. Coba lagi setelah 07.00 WIB atau lampirkan citra manual.');
+   const data=await response.json();
+   if(!response.ok)throw Error(data.error||'Gagal membaca citra.');
+   if(data.latitude!==target.latitude||data.longitude!==target.longitude||data.after.date>end)throw Error('Lokasi atau tanggal tidak cocok.');
+   const pair={...renderPair(data,plot,target),end};
+   setPairs(old=>[...old.filter(p=>p.id!==plot.id),pair]);setReview(false);
+  }catch(e){setImageMessage(e.message||'Citra tidak tersedia.')}finally{setFetching(false)}
+ }
  const statement=complete?results.some(x=>outcome(x.result).risk==='High')?'INDIKASI DEFORESTASI / DEGRADASI':results.every(x=>outcome(x.result).status==='CLEAN & CLEAR (SPATIAL)')?'CLEAN & CLEAR — SCREENING SPASIAL':'PENILAIAN SPASIAL — REVIEW / DATA BELUM LENGKAP':'';
  async function download(){if(!complete||!review||reportBusy)return;setReportBusy(true);setError('');try{
  const {jsPDF}=await import('jspdf');const doc=new jsPDF({compress:true,unit:'mm',format:'a4'});const safe=x=>String(x??'').replace(/[–—]/g,'-').replace(/↑/g,'N').replace(/[^\x20-\x7E\u00C0-\u00FF]/g,'?');let y=17;const write=(x,size=10,bold=false)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(20,52,44);const lines=doc.splitTextToSize(safe(x),182);for(const line of lines){if(y>278){doc.addPage();y=17;}doc.text(line,14,y);y+=size*.43+1.6;}};
  const heading=x=>{y+=3;write(x,13,true)};write('LAPORAN '+statement,17,true);write(companyName||'GeoWatch - System Monitoring',13,true);if(siteName)write(siteName);write('Departemen System Monitoring & Certification');write('Cut-off 31 Desember 2020 | Periode sampai '+end+' | '+today());
  heading('1. Ringkasan plot');write('Jumlah plot: '+plots.length+' | Indikasi: '+results.filter(x=>outcome(x.result).risk==='High').length+' | Status clean: '+results.filter(x=>outcome(x.result).status==='CLEAN & CLEAR (SPATIAL)').length);write('Metode: overlay WGS84 PostGIS terhadap master internal dan screening raster publik Hansen/JRC/SBTN. Raster mengestimasi luas sel utuh berdasarkan pusat piksel, bukan potongan presisi dengan batas plot; angka raster ditandai ~. Luas poligon dihitung geodesik; titik tidak merepresentasikan seluruh kebun. Angka per sumber tidak boleh dijumlahkan karena area dapat beririsan. Sumber tidak lengkap ditandai, bukan diasumsikan nol. BRWA adalah irisan wilayah adat, bukan loss. Gambut menunjukkan indikatif fungsi ekosistem KHG/FEG, bukan peta fisik tanah gambut. WDPA tidak diperiksa. SBTN 2020 adalah baseline natural land; SBTN x Hansen merupakan indikasi turunan, bukan data loss SBTN independen. SBTN: Mazur et al. 2025, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), https://github.com/wri/natural-lands-map. Overlay/turunan SBTN mengikuti CC BY-SA 4.0. Hasil adalah screening, bukan keputusan final legal atau EUDR.');
- heading('2. Rekapitulasi hasil');
+ heading('2. Rekapitulasi hasil');write('Perbandingan Sentinel-2 tersedia untuk '+currentPairs.length+' dari '+plots.length+' plot. Setiap cuplikan mewakili satu lokasi fokus.',9);
  const tableRow=(cells,header=false)=>{const widths=[48,65,69];doc.setFont('helvetica',header?'bold':'normal');doc.setFontSize(8);const lines=cells.map((v,i)=>doc.splitTextToSize(safe(v),widths[i]-4));const h=Math.max(...lines.map(l=>l.length))*3.5+4;if(y+h>278){doc.addPage();y=17;if(!header)tableRow(['Plot','Dataset','Hasil overlay'],true);}let x=14;for(let i=0;i<cells.length;i++){doc.setDrawColor(190,205,195);if(header){doc.setFillColor(230,240,233);doc.rect(x,y,widths[i],h,'FD');}else doc.rect(x,y,widths[i],h);doc.setTextColor(20,52,44);doc.text(lines[i],x+2,y+4);x+=widths[i];}y+=h;};
  tableRow(['Plot','Dataset','Hasil overlay'],true);
  for(const {id,result} of results){const p=plots.find(q=>q.id===id);for(const [k,label] of SOURCES)tableRow([p.name,label,sourceLabel(result.sources.find(s=>s.key===k),result.point_only)]);}
@@ -147,8 +178,11 @@ for(const {id,result} of results){const p=plots.find(q=>q.id===id);write(p.name+
  for(const paragraph of explainOverlay(result,end)) {write(paragraph,10);y+=2;}
  heading('Kesimpulan & tindak lanjut');write(outcome(result).summary);if(outcome(result).risk==='High')write('Mitigasi yang direkomendasikan: verifikasi batas blok, tahun tanam, citra sebelum dan sesudah cut-off, riwayat replanting dan lapangan. Jika indikasi dikonfirmasi, keluarkan blok terkait dari pasokan TBS dan kontrol dokumen panen. Luas blok bukan luas deforestasi. Keputusan pengeluaran tidak dibuat otomatis.');
  }
+ for(const pair of currentPairs)pairPage(doc,pair);
+ if(!currentPairs.length||before||after){
  doc.addPage();y=17;heading('BUKTI CITRA SEBELUM / SESUDAH');write('Bukti diunggah pengguna, tidak diperoleh otomatis. Verifikasi kesamaan lokasi, orientasi, skala, tanggal dan kondisi awan.');
- if(before&&after&&dateOK(beforeDate)&&dateOK(afterDate)&&beforeDate<afterDate&&evidenceRef.trim()){for(const [img,label,date] of [[before,'Sebelum',beforeDate],[after,'Sesudah',afterDate]]){write(label+' | '+date+' | '+img.name,10,true);const h=Math.min(90,182*img.height/img.width),w=h*img.width/img.height;if(y+h>278){doc.addPage();y=17;}doc.addImage(img.url,'JPEG',14,y,w,h);y+=h+6;}write('Referensi: '+evidenceRef)}else write('Citra pembanding belum dilampirkan. Verifikasi visual belum dilakukan; jangan gunakan laporan sebagai keputusan final.');
+ if(before&&after&&dateOK(beforeDate)&&dateOK(afterDate)&&beforeDate<afterDate&&evidenceRef.trim()){for(const [img,label,date] of [[before,'Sebelum',beforeDate],[after,'Sesudah',afterDate]]){write(label+' | '+date+' | '+img.name,10,true);const h=Math.min(90,182*img.height/img.width),w=h*img.width/img.height;if(y+h>278){doc.addPage();y=17;}doc.addImage(img.url,'JPEG',14,y,w,h);y+=h+6;}write('Referensi: '+evidenceRef)}else write('Pasangan citra manual belum lengkap. Periksa tanggal dan referensi lokasi sebelum menarik kesimpulan.');
+ }
  const refs=[...new Set(results.flatMap(({result})=>result.sources.filter(s=>s.source).map(s=>[SOURCES.find(x=>x[0]===s.key)?.[1]||s.key,s.source,s.from,s.to,s.source_id].filter(Boolean).join(' | '))))];
  if(refs.length){doc.addPage();y=17;heading('Referensi data');for(const ref of refs){write(ref,9);y+=2;}}
  for(let i=1;i<=doc.getNumberOfPages();i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(100);doc.text('System Monitoring | '+i+' / '+doc.getNumberOfPages(),14,289)}doc.save(exportName(companyName||'GeoWatch')+'_Analisis_Spasial_'+end+'.pdf');
@@ -169,7 +203,25 @@ for(const {id,result} of results){const p=plots.find(q=>q.id===id);write(p.name+
  <div className={styles.tableWrap}><table><thead><tr><th>Plot ID</th><th>Negara</th><th>Luas (ha)</th><th>Overall Risk</th><th>Screening Status</th><th>GFW Loss</th><th>JRC Forest 2020</th><th>JRC Loss</th><th>JRC Degradation</th><th>SBTN Natural 2020</th><th>SBTN × Hansen</th><th>BRWA Overlap</th><th>Indikatif FEG</th></tr></thead><tbody>{rows.map(({p,r})=>{const result=r?.result,o=result?outcome(result):null;return <tr key={p.id}><td><button className={styles.textButton} onClick={()=>setFocus(p.id)}>{p.name}</button></td><td>Indonesia</td><td>{result?displayHa(result.area_ha):p.declared??'—'}</td><td><span className={o?.risk==='High'?styles.red:o?.risk?.startsWith('Low')?styles.green:styles.grey}>{o?.risk||'—'}</span></td><td>{r?.error||o?.status||'Belum dianalisis'}{result?.raster_error&&<small> · Raster belum lengkap</small>}</td>{['gfw','jrc_baseline','jrc','jrc_degradation','sbtn_baseline','sbtn','brwa','peat'].map(k=><td key={k}>{result?sourceLabel(result.sources.find(s=>s.key===k),result.point_only):'—'}</td>)}</tr>})}{!rows.length&&<tr><td colSpan={13}>Tambahkan plot untuk memulai.</td></tr>}</tbody></table></div>
  {results.some(x=>x.result)&&<details><summary>Baca penjelasan hasil analisis dan cakupan data</summary>{results.filter(x=>x.result).map(({id,result})=><div key={id}><h3>{plots.find(p=>p.id===id)?.name}</h3>{result.raster_error&&<p role="alert">Raster publik: {result.raster_error}</p>}{explainOverlay(result,end).map((paragraph,i)=><p key={i}>{paragraph}</p>)}<details><summary>Rujukan teknis</summary><div className={styles.sourceGrid}>{SOURCES.map(([key,label])=>{const s=result.sources.find(x=>x.key===key);return <div key={key}><strong>{label}</strong><span>{sourceLabel(s,result.point_only)}</span><small>{s?.source||''} {s?.from||''} {s?.to||''} {s?.reason||''}</small></div>})}</div></details><p>{outcome(result).summary}</p></div>)}</details>}
  </section>
- <section className={styles.panel}><h2>Generate laporan</h2><p>{statement||'Jalankan analisis seluruh plot untuk membuat laporan.'}</p><details><summary>Lampirkan bukti citra sebelum & sesudah (opsional)</summary><div className={styles.form}><label>Citra sebelum<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>evidence(e,setBefore)}/></label><label>Tanggal akuisisi<input type="date" value={beforeDate} onChange={e=>{setBeforeDate(e.target.value);setReview(false)}}/></label><label>Citra sesudah<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>evidence(e,setAfter)}/></label><label>Tanggal akuisisi<input type="date" value={afterDate} onChange={e=>{setAfterDate(e.target.value);setReview(false)}}/></label><label className={styles.wide}>Referensi lokasi / scene / sumber<input value={evidenceRef} onChange={e=>{setEvidenceRef(e.target.value);setReview(false)}}/></label>{before&&<img className={styles.evidence} src={before.url} alt="Bukti citra sebelum"/>}{after&&<img className={styles.evidence} src={after.url} alt="Bukti citra sesudah"/>}</div></details><label className={styles.check}><input type="checkbox" checked={review} disabled={!complete||busy} onChange={e=>setReview(e.target.checked)}/> Saya telah meninjau hasil, keterbatasan data, dan bukti yang tersedia.</label><button className={styles.primary} disabled={!complete||!review||reportBusy||busy} onClick={download}>{reportBusy?'Membuat PDF...':'Generate Report PDF'}</button></section>
+ <section className={styles.panel}><h2>Generate laporan</h2><p>{statement||'Jalankan analisis seluruh plot untuk membuat laporan.'}</p>{complete&&selected&&<section>
+ <h3>Citra sebelum dan sesudah</h3>
+ <p>Bandingkan Juli–Desember 2020 dengan 180 hari terakhir hingga {end} (mulai 2021). SMD memilih citra dari petak satelit yang sama dan menyaring awan. Tanggal akuisisi dapat berbeda dari tanggal akhir.</p>
+ <label className={styles.label}>Plot untuk laporan
+ <select value={selected.plot.id} disabled={fetching||reportBusy} onChange={e=>{setPick(e.target.value);setApproved('');setImageMessage('')}}>
+ {choices.map(({plot,target})=><option key={plot.id} value={plot.id}>{plot.name} · {target.label}</option>)}</select></label>
+ <p>Fokus 2 × 2 km di {selected.target.latitude}, {selected.target.longitude}. {selected.target.overlay?'Lokasi contoh dari indikasi spasial.':'Fokus pada plot karena tidak ada geometri indikasi yang dapat ditampilkan.'}</p>
+ <label className={styles.check}><input type="checkbox" checked={approved===consentId} disabled={fetching} onChange={e=>setApproved(e.target.checked?consentId:'')}/> Saya setuju mengirim kotak lokasi sekitar titik ini (0,02° × 0,02°) dan periode pencarian ke Earth Search. Nama dan batas kebun tetap di SMD.</label>
+ <button className={styles.secondary} disabled={approved!==consentId||busy||fetching||reportBusy||admin!==true} onClick={compare}>{fetching?'Mengambil citra...':'Ambil citra Sentinel-2 & masukkan ke PDF'}</button>
+ <p><small>1 pencarian per pasangan yang diminta. Kuota bersama katalog citra 12 pencarian per hari. Periksa awan dan posisi sebelum membuat PDF.</small></p>
+ {imageMessage&&<p role="alert">{imageMessage}</p>}
+ {currentPairs.map(pair=><div key={pair.id}>
+ <h4>{pair.name} · {pair.label}</h4>
+ <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:12}}>
+ {[pair.before,pair.after].map((scene,i)=><div key={scene.id}><strong>{i?'Sesudah':'Sebelum'} · {scene.date}</strong><img style={{width:'100%',display:'block'}} src={scene.url} alt={pair.name+' '+scene.date}/><small>Area kurang jelas (SCL) {scene.uncertain.toFixed(1)}%</small></div>)}</div>
+ <p>Biru muda menunjukkan batas atau titik plot. {pair.marked?'Lingkaran kuning menunjukkan fokus indikasi. ':''}{pair.clipped?'Sebagian plot berada di luar cuplikan. ':''}Contains modified Copernicus Sentinel data (2020, {pair.after.date.slice(0,4)}).</p>
+ <button className={styles.secondary} disabled={reportBusy||fetching} onClick={()=>{setPairs(old=>old.filter(x=>x.id!==pair.id));setReview(false)}}>Hapus pasangan dari laporan</button></div>)}
+ </section>}
+ <details><summary>Lampirkan citra manual (opsional)</summary><div className={styles.form}><label>Citra sebelum<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>evidence(e,setBefore)}/></label><label>Tanggal akuisisi<input type="date" value={beforeDate} onChange={e=>{setBeforeDate(e.target.value);setReview(false)}}/></label><label>Citra sesudah<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>evidence(e,setAfter)}/></label><label>Tanggal akuisisi<input type="date" value={afterDate} onChange={e=>{setAfterDate(e.target.value);setReview(false)}}/></label><label className={styles.wide}>Referensi lokasi / scene / sumber<input value={evidenceRef} onChange={e=>{setEvidenceRef(e.target.value);setReview(false)}}/></label>{before&&<img className={styles.evidence} src={before.url} alt="Bukti citra sebelum"/>}{after&&<img className={styles.evidence} src={after.url} alt="Bukti citra sesudah"/>}</div></details><label className={styles.check}><input type="checkbox" checked={review} disabled={!complete||busy||fetching} onChange={e=>setReview(e.target.checked)}/> Saya telah meninjau hasil, keterbatasan data, dan bukti yang tersedia.</label><button className={styles.primary} disabled={!complete||!review||reportBusy||busy||fetching} onClick={download}>{reportBusy?'Membuat PDF...':'Generate Report PDF'}</button></section>
  {admin===true&&<MasterData layers={layers} onRefresh={()=>{reset();onRefresh?.()}}/>}
  </div>
 }
