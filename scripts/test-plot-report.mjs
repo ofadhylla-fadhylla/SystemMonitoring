@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {plotMetadata} from '../lib/plotMetadata.js';
+import {reportGroups} from '../lib/deforestationReport.js';
+import {attachDbf} from '../lib/shpZip.js';
+const raw={recordCount:3,features:[{properties:{shp_ordinal:1,shp_record:1}},{properties:{shp_ordinal:3,shp_record:3}}]};
+const h=97,l=9,b=Buffer.alloc(h+l*3+1,0);b.writeUInt32LE(3,4);b.writeUInt16LE(h,8);b.writeUInt16LE(l,10);
+b.write('BLOK',32);b[43]=67;b[48]=4;b.write('TT',64);b[75]=78;b[80]=4;b[96]=13;
+for(let i=0;i<3;i++)b.write(' E'+(15+i)+' 2021',h+i*l);
+const dbf=attachDbf(raw,b);
+assert.equal(plotMetadata(dbf.features[1].properties,1).name,'E17');
+assert.equal(plotMetadata(dbf.features[0].properties,0).tt,'2021');
+assert.equal(plotMetadata({ESTATE:'SIP 1','TAHUN_TANAM':2020,KODE_BLOK:'E21'},0).name,'E21');
+assert.equal(plotMetadata({},1,'SIP 2').unit,'SIP 2');
+const groups=reportGroups([{id:'1',unit:'SIP 1'},{id:'2',unit:'SIP 2'}],[{id:'1',result:{}},{id:'2',result:{}}],'SIP');
+assert.deepEqual(groups.map(g=>g.name),['SIP 1','SIP 2']);
+console.log('Plot report metadata and grouping passed');
