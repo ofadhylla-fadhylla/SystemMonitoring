@@ -9,7 +9,7 @@ export async function POST(req){
   const db=await adminClient(req),input=await body(req);
   let loc;
   try{loc=imageRequest(input)}catch(e){throw new RequestError(400,e.message)}
-  await reserve(db,'imagery',12);
+  await reserve(db,'imagery',100);
   const controller=new AbortController();
   let timer;
   try{

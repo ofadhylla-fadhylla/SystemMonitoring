@@ -212,7 +212,7 @@ for(const {id,result} of results){const p=plots.find(q=>q.id===id);write(p.name+
  <p>Fokus 2 × 2 km di {selected.target.latitude}, {selected.target.longitude}. {selected.target.overlay?'Lokasi contoh dari indikasi spasial.':'Fokus pada plot karena tidak ada geometri indikasi yang dapat ditampilkan.'}</p>
  <label className={styles.check}><input type="checkbox" checked={approved===consentId} disabled={fetching} onChange={e=>setApproved(e.target.checked?consentId:'')}/> Saya setuju mengirim kotak lokasi sekitar titik ini (0,02° × 0,02°) dan periode pencarian ke Earth Search. Nama dan batas kebun tetap di SMD.</label>
  <button className={styles.secondary} disabled={approved!==consentId||busy||fetching||reportBusy||admin!==true} onClick={compare}>{fetching?'Memeriksa citra sebelum dan sesudah…':'Ambil citra Sentinel-2 & masukkan ke PDF'}</button>
- <p><small>Satu permintaan memeriksa hingga 12 kandidat per periode dalam batas waktu server 48 detik. Kuota bersama katalog citra 12 pencarian per hari. Periksa awan dan posisi sebelum membuat PDF.</small></p>
+ <p><small>Satu permintaan memeriksa hingga 12 kandidat per periode dalam batas waktu server 48 detik. Kuota bersama katalog citra 100 pencarian per pengguna per hari, direset pukul 07.00 WIB. Periksa awan dan posisi sebelum membuat PDF.</small></p>
  {imageMessage&&<p role="alert" className={styles.error}>{imageMessage} {currentPairs.some(p=>p.id===selected.plot.id)?'Pasangan sebelumnya tetap terlampir.':'PDF tetap dapat dibuat tanpa citra otomatis untuk plot ini.'}</p>}
  {currentPairs.map(pair=><div key={pair.id}>
  <h4>{pair.name} · {pair.label}</h4>
