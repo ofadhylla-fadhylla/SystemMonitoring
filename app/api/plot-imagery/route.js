@@ -15,8 +15,10 @@ export async function POST(req){
   try{
    const stop=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('timeout'))},Math.max(1,48000-(Date.now()-started)))});
    return json(await Promise.race([sentinelPair(loc,controller.signal),stop]));
-  }catch{
-   throw new RequestError(502,controller.signal.aborted?'Waktu pengambilan citra habis. Coba lagi atau lampirkan citra manual.':'Pasangan citra belum tersedia. Data mungkin tertutup awan, berada di tepi cakupan, atau sumber tidak merespons. Gunakan lampiran manual bila perlu.');
-  }finally{clearTimeout(timer)}
+  }catch(e){
+   const reasons={before:'Tidak ada kandidat yang memenuhi filter untuk 2020.',after:'Tidak ada kandidat yang memenuhi filter sesudah 2020.',both:'Tidak ada kandidat yang memenuhi filter untuk kedua periode.',tile:'Petak satelit sebelum dan sesudah tidak cocok.',size:'Daftar citra terlalu besar.'};
+   const msg=controller.signal.aborted?'Batas waktu pencarian 48 detik tercapai.':e.message==='unmatched'?e.detail:Object.hasOwn(reasons,e.message)?reasons[e.message]:'Katalog Sentinel-2 tidak dapat dibaca.';
+   throw new RequestError(502,msg+' Pilih plot lain atau gunakan lampiran manual.');
+  }finally{clearTimeout(timer);controller.abort()}
  }catch(e){return failure(e)}
 }

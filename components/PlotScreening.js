@@ -160,7 +160,7 @@ export default function PlotScreening({scope,layers,onRefresh,companyName,siteNa
    if(data.latitude!==target.latitude||data.longitude!==target.longitude||data.after.date>end)throw Error('Lokasi atau tanggal tidak cocok.');
    const pair={...renderPair(data,plot,target),end};
    setPairs(old=>[...old.filter(p=>p.id!==plot.id),pair]);setReview(false);
-  }catch(e){setImageMessage(e.message||'Citra tidak tersedia.')}finally{setFetching(false)}
+  }catch(e){setImageMessage(e.name==='TimeoutError'?'Browser berhenti menunggu setelah 60 detik.':e.message||'Citra tidak tersedia.')}finally{setFetching(false)}
  }
  const statement=complete?results.some(x=>outcome(x.result).risk==='High')?'INDIKASI DEFORESTASI / DEGRADASI':results.every(x=>outcome(x.result).status==='CLEAN & CLEAR (SPATIAL)')?'CLEAN & CLEAR — SCREENING SPASIAL':'PENILAIAN SPASIAL — REVIEW / DATA BELUM LENGKAP':'';
  async function download(){if(!complete||!review||reportBusy)return;setReportBusy(true);setError('');try{
@@ -211,9 +211,9 @@ for(const {id,result} of results){const p=plots.find(q=>q.id===id);write(p.name+
  {choices.map(({plot,target})=><option key={plot.id} value={plot.id}>{plot.name} · {target.label}</option>)}</select></label>
  <p>Fokus 2 × 2 km di {selected.target.latitude}, {selected.target.longitude}. {selected.target.overlay?'Lokasi contoh dari indikasi spasial.':'Fokus pada plot karena tidak ada geometri indikasi yang dapat ditampilkan.'}</p>
  <label className={styles.check}><input type="checkbox" checked={approved===consentId} disabled={fetching} onChange={e=>setApproved(e.target.checked?consentId:'')}/> Saya setuju mengirim kotak lokasi sekitar titik ini (0,02° × 0,02°) dan periode pencarian ke Earth Search. Nama dan batas kebun tetap di SMD.</label>
- <button className={styles.secondary} disabled={approved!==consentId||busy||fetching||reportBusy||admin!==true} onClick={compare}>{fetching?'Mengambil citra...':'Ambil citra Sentinel-2 & masukkan ke PDF'}</button>
- <p><small>1 pencarian per pasangan yang diminta. Kuota bersama katalog citra 12 pencarian per hari. Periksa awan dan posisi sebelum membuat PDF.</small></p>
- {imageMessage&&<p role="alert">{imageMessage}</p>}
+ <button className={styles.secondary} disabled={approved!==consentId||busy||fetching||reportBusy||admin!==true} onClick={compare}>{fetching?'Memeriksa citra sebelum dan sesudah…':'Ambil citra Sentinel-2 & masukkan ke PDF'}</button>
+ <p><small>Satu permintaan memeriksa hingga 12 kandidat per periode dalam batas waktu server 48 detik. Kuota bersama katalog citra 12 pencarian per hari. Periksa awan dan posisi sebelum membuat PDF.</small></p>
+ {imageMessage&&<p role="alert" className={styles.error}>{imageMessage} {currentPairs.some(p=>p.id===selected.plot.id)?'Pasangan sebelumnya tetap terlampir.':'PDF tetap dapat dibuat tanpa citra otomatis untuk plot ini.'}</p>}
  {currentPairs.map(pair=><div key={pair.id}>
  <h4>{pair.name} · {pair.label}</h4>
  <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:12}}>
