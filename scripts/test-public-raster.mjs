@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
-import {geometryInfo,nominalTiles,pixelHa,years,scanWindow} from '../lib/publicRaster.js';
+import {geometryInfo,nominalTiles,pixelHa,years,scanWindow,urls} from '../lib/publicRaster.js';
 import {mergeRaster,sourceLabel,outcome,SOURCES} from '../lib/plotScreening.js';
 const square={type:'Polygon',coordinates:[[[100,-1],[100.001,-1],[100.001,-.999],[100,-.999],[100,-1]]]};
 const info=geometryInfo(square);assert.equal(nominalTiles(info)[0].hansen,'00N_100E');
+assert.equal(urls(nominalTiles(info)[0],'jrc_baseline')[0],'https://data.source.coop/epoch/jrc-global-forest-cover-2020/v4/JRC_GFC2020_V4_COG.tif');
+assert.equal(urls(nominalTiles(geometryInfo({type:'Point',coordinates:[120,-1]}))[0],'jrc_baseline')[0],urls(nominalTiles(info)[0],'jrc_baseline')[0]);
+const forest=scanWindow(info,{x0:100,y0:-.999,dx:.00025,dy:.00025,width:4,height:4},[0,0,4,4],new Uint8Array(16).fill(1),null,'jrc_baseline',2025,[100,-10,110,0]);
+assert.equal(forest.valid,16);assert.equal(forest.matched,16);
+const nonforest=scanWindow(info,{x0:100,y0:-.999,dx:.00025,dy:.00025,width:4,height:4},[0,0,4,4],new Uint8Array(16),null,'jrc_baseline',2025,[100,-10,110,0]);
+assert.equal(nonforest.valid,16);assert.equal(nonforest.matched,0);
 assert.equal(years('2026-12-18'),2025);assert.equal(years('2025-07-01'),2024);
 assert.throws(()=>geometryInfo({type:'Point',coordinates:[104,999]}));
 const grid={x0:100,y0:-.999,dx:.00025,dy:.00025,width:4,height:4};
