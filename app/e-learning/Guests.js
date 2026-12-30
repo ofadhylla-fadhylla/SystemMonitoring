@@ -25,21 +25,21 @@ export default function Guests(){
   async function copy(){
     try{await navigator.clipboard.writeText(url);setMsg('Tautan tamu tersalin.')}catch{setMsg('Salin tautan di atas secara manual.')}
   }
-  const rows=list.filter(p=>[p.name,p.job,p.unit].join(' ').toLowerCase().includes(search.toLowerCase()));
+  const rows=list.filter(p=>[p.nik,p.name,p.job,p.unit].join(' ').toLowerCase().includes(search.toLowerCase()));
   return <section>
     <h2>Akses tamu</h2>
-    <p>Bagikan satu tautan untuk semua peserta. Siapa pun yang memiliki tautan dapat mendaftar dengan nama, jabatan, dan unit saat pendaftaran terbuka.</p>
+    <p>Bagikan satu tautan untuk semua peserta. Siapa pun yang memiliki tautan dapat mendaftar dengan NIK karyawan (00 untuk plasma), nama, jabatan, dan unit saat pendaftaran terbuka.</p>
     <div className={css.inviteRow}><code>{url}</code><button onClick={copy}>Salin tautan tamu</button></div>
     <div className={css.inviteRow}>
       <b>Pendaftaran tamu {open===null?'':open?'terbuka':'ditutup'}</b>
       <button disabled={busy||open===null} onClick={()=>refresh(()=>invitations('set_registration',{enabled:!open}))}>{open?'Tutup pendaftaran':'Buka pendaftaran'}</button>
     </div>
-    <p>Menutup pendaftaran tidak memutus sesi aktif. Setiap pendaftaran membuat sesi tersendiri dengan batas tujuh hari. Identitas diisi sendiri dan tidak diverifikasi. Jadwal tes berlaku terpisah.</p>
+    <p>Karyawan dapat melanjutkan dengan NIK dan nama yang sama. Peserta plasma mengisi 00 dan memakai tab yang sama sampai selesai. Sesi berlaku hingga tujuh hari. Menutup pendaftaran tidak memutus sesi aktif. Identitas diisi sendiri dan tidak diverifikasi oleh HR.</p>
     {msg&&<p role="status">{msg}</p>}
     <article><h3>Daftar tamu ({rows.length})</h3>
-      <input type="search" aria-label="Cari tamu" placeholder="Nama, jabatan, atau unit" value={search} onChange={e=>setSearch(e.target.value)}/>
-      <div className={css.scroll}><table><thead><tr><th>Nama</th><th>Jabatan</th><th>Unit</th><th>Terdaftar</th><th>Akses</th></tr></thead>
-      <tbody>{rows.map(p=><tr key={p.id}><td>{p.name}</td><td>{p.job||'—'}</td><td>{p.unit}</td><td>{time(p.issued)}</td>
+      <input type="search" aria-label="Cari tamu" placeholder="NIK, nama, jabatan, atau unit" value={search} onChange={e=>setSearch(e.target.value)}/>
+      <div className={css.scroll}><table><thead><tr><th>NIK karyawan</th><th>Nama</th><th>Jabatan</th><th>Unit</th><th>Terdaftar</th><th>Akses</th></tr></thead>
+      <tbody>{rows.map(p=><tr key={p.id}><td>{p.nik||"—"}</td><td>{p.name}</td><td>{p.job||'—'}</td><td>{p.unit}</td><td>{time(p.issued)}</td>
       <td>{p.revoked?'Dicabut':Date.parse(p.expires)<=Date.now()?'Kedaluwarsa':<button disabled={busy} onClick={()=>{if(confirm('Cabut akses '+p.name+'? Nilai tetap tersimpan.'))refresh(()=>invitations('revoke',{id:p.id}))}}>Cabut akses</button>}</td></tr>)}</tbody></table></div>
     </article>
   </section>

@@ -79,7 +79,7 @@ export default function Learning({guestCode='',onExit}){
   return <div className={css.learn}>
     <header><div><small>{guestCode?'TAMU · '+(data?.guest_name||'PESERTA'):'SMD 2.0'}</small><h1>E-Learning</h1></div>
     <nav><button disabled={busy} onClick={back}>{view==='home'?'Perbarui status':'Kembali ke kelas'}</button>
-    {guestCode&&<button onClick={()=>{if(confirm('Keluar dari E-Learning? Gunakan tab ini sampai semua tes selesai. Sesi ini tidak bisa dibuka kembali setelah keluar.'))onExit()}}>Keluar</button>}
+    {guestCode&&<button onClick={()=>{if(confirm('Keluar dari E-Learning? Peserta plasma dengan NIK 00 tidak dapat kembali ke sesi ini setelah keluar.'))onExit()}}>Keluar</button>}
     {!guestCode&&data?.admin&&view==='home'&&<><button disabled={busy} onClick={()=>setView('guests')}>Akses tamu</button><button disabled={busy} onClick={()=>setView('schedule')}>Atur jadwal</button><button disabled={busy} onClick={()=>run(async()=>{setReport([...(await api('report')),...(await invitations('report'))]);setView('report')})}>Hasil peserta</button></>}</nav></header>
     {error&&<div className={css.err} role="alert">{error}</div>}
     {view==='guests'&&!guestCode&&data?.admin&&<Guests/>}
@@ -95,7 +95,7 @@ export default function Learning({guestCode='',onExit}){
         <p>{w.opens&&w.closes?<>{fmt(w.opens)}<br/>sampai {fmt(w.closes)}</>:'Jadwal belum ditetapkan'}</p>
         <button disabled={busy||!['Mulai','Lanjutkan'].includes(state)} onClick={()=>start(k,phase)}>{state}{w.score!=null?' · Nilai '+w.score:''}</button></article>
       })}</section>)}</div>
-      <p>{guestCode?'Pertahankan tab ini sampai pre-test dan post-test selesai.':'Soal dan pilihan jawaban diacak per akun.'} Jawaban tersimpan di server setiap kali pilihan berhasil direkam. Saat tes ditutup, soal kosong bernilai nol.</p>
+      <p>{guestCode?'Peserta plasma dengan NIK 00 perlu menggunakan tab yang sama sampai kedua tes selesai.':'Soal dan pilihan jawaban diacak per akun.'} Jawaban tersimpan di server setiap kali pilihan berhasil direkam. Saat tes ditutup, soal kosong bernilai nol.</p>
     </>}
     {view==='read'&&<>
       <SlideReader guestCode={guestCode} key={course} course={course} name={courses[course]} pages={pages}/>
