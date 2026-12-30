@@ -21,7 +21,7 @@ export default function Guests(){
       setList(a);setOpen(b)
     }catch(e){setMsg(e.message)}finally{setBusy(false)}
   }
-  useEffect(()=>{setURL(location.origin+'/e-learning/guest');refresh()},[]);
+  useEffect(()=>{setURL('https://smd-elearning-tamu.vercel.app/');refresh()},[]);
   async function copy(){
     try{await navigator.clipboard.writeText(url);setMsg('Tautan tamu tersalin.')}catch{setMsg('Salin tautan di atas secara manual.')}
   }
