@@ -38,6 +38,7 @@ export default function Sidebar({currentUser}){
       {canAccessPath(role,'/company-360')?<Link href="/company-360" className={`nav-item ${isPathActive(pathname,'/company-360')?'active':''}`}><span className="nav-visual teal"><NavIcon type="company360"/></span><span>Company Profile</span></Link>:null}
       {visibleGroups.filter(g=>g.key!=='legacy').map(group=><SidebarGroup key={group.key} {...{group,pathname,openGroups,toggleGroup}}/>)}
       {canAccessPath(role,'/supplier-monitoring')?<Link href="/supplier-monitoring" className={`nav-item ${isPathActive(pathname,'/supplier-monitoring')?'active':''}`}><span className="nav-visual green"><NavIcon type="supplier"/></span><span>Supplier Monitoring</span></Link>:null}
+      {canAccessPath(role,'/e-learning')?<Link href="/e-learning" className={`nav-item ${isPathActive(pathname,'/e-learning')?'active':''}`}><span className="nav-visual green"><NavIcon type="certificate"/></span><span>E-Learning</span></Link>:null}
       {canAccessPath(role,'/search')?<Link href="/search" className={`nav-item ${isPathActive(pathname,'/search')?'active':''}`}><span className="nav-visual cyan"><NavIcon type="search"/></span><span>Search Engine</span></Link>:null}
       <div className="sidebar-section-separator"/>
       {visibleGroups.filter(g=>g.key==='legacy').map(group=><SidebarGroup key={group.key} {...{group,pathname,openGroups,toggleGroup}}/>)}
