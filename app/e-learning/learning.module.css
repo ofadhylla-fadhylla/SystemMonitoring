@@ -35,3 +35,10 @@
 .hulu p{font:400 clamp(16px,2.1cqw,33px)/1.4 system-ui;margin:1% 0}
 @media(max-width:680px){.toolbar,.controls{padding:8px;gap:6px}.toolbar b{width:100%}.reader button,.reader select{font-size:13px;padding:9px 7px}.stage:has(.transcript),.stage:has(.hulu){aspect-ratio:auto;min-height:300px}.controls b{font-size:13px}}
 @media(max-height:520px){.expanded .toolbar,.expanded .controls{padding:4px 10px}.expanded button,.expanded select{padding:4px 8px;font-size:13px}.expanded .toolbar b{display:none}}
+
+.learn .guest{max-width:540px;margin:9vh auto;border-top:6px solid #17654c;padding:clamp(18px,4vw,36px)}
+.learn .guest form,.learn .inviteForm{display:block}
+.guest input,.inviteForm input,.inviteForm textarea,.learn input[type=search]{display:block;font:inherit;margin-top:6px;padding:11px;border:1px solid #aac7ba;border-radius:9px;width:100%;color:#103f34;background:white}
+.learn .guest button{width:100%}
+.inviteRow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;padding:12px 0;border-bottom:1px solid #d7e6e0}
+.inviteRow code{overflow-wrap:anywhere;white-space:normal}

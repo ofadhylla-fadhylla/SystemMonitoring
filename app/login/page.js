@@ -116,7 +116,8 @@ export default function LoginPage() {
             {busy ? 'Signing in…' : 'Login to System Monitoring'}
           </button>
 
-          <p className={styles.help}>Tidak ada registrasi publik. Akun dibuat oleh administrator Supabase.</p>
+          <a href="/e-learning/guest" style={{display:'block',textAlign:'center',border:'1px solid #22735c',borderRadius:12,padding:12,color:'#155542',background:'white',fontWeight:700}}>Masuk sebagai Tamu E-Learning</a>
+          <p className={styles.help}>Akses tamu hanya untuk materi dan tes dengan kode undangan.</p>
         </form>
       </section>
     </div>

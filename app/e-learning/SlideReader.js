@@ -4,7 +4,7 @@ import {useEffect,useRef,useState} from 'react';
 import {supabase} from '../../lib/supabaseClient';
 import css from './learning.module.css';
 
-export default function SlideReader({course,name,pages}){
+export default function SlideReader({course,name,pages,guestCode}){
   const [index,setIndex]=useState(0);
   const [full,setFull]=useState(false);
   const [text,setText]=useState(false);
@@ -21,7 +21,7 @@ export default function SlideReader({course,name,pages}){
     function load(n){
       const c=cache.current;
       if(!c.has(n)){
-        const request=Promise.resolve(supabase.rpc('smd_slide_v1',{course_id:course,slide_index:n}))
+        const request=Promise.resolve(guestCode?supabase.rpc('smd_guest_learning',{passcode:guestCode,task:'slide',payload:{course,idx:n}}):supabase.rpc('smd_slide_v1',{course_id:course,slide_index:n}))
         .then(({data,error})=>{if(error||!data)throw Error();return 'data:image/webp;base64,'+data})
         .catch(()=>{c.delete(n);return null});
         c.set(n,request);
@@ -34,7 +34,7 @@ export default function SlideReader({course,name,pages}){
       if(url&&index+1<total)load(index+1);
     });
     return ()=>{alive=false};
-  },[course,index,original,text,retry,total]);
+  },[course,index,original,text,retry,total,guestCode]);
   useEffect(()=>{
     function keyboard(e){
       if(e.altKey||e.ctrlKey||e.metaKey)return;

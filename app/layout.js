@@ -1,7 +1,6 @@
 import './globals.css';
 import './sims-ui.css';
-import AuthGate from '../components/AuthGate';
-import RiskWeightsBootstrap from '../components/RiskWeightsBootstrap';
+import SmdShell from '../components/SmdShell';
 
 export const metadata = {
   title: 'System Monitoring Dashboard',
@@ -12,7 +11,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body>
-        <AuthGate><RiskWeightsBootstrap>{children}</RiskWeightsBootstrap></AuthGate>
+        <SmdShell>{children}</SmdShell>
       </body>
     </html>
   );
