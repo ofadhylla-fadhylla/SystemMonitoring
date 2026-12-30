@@ -2,6 +2,7 @@
 
 import {useEffect, useRef, useState} from 'react';
 import {supabase} from '../../lib/supabaseClient';
+import SlideReader from './SlideReader';
 import css from './learning.module.css';
 
 const courses = {hulu:'ISPO Hulu', plasma:'ISPO Plasma', petani:'ISPO untuk Petani Plasma'};
@@ -16,7 +17,7 @@ async function api(task,payload={}) {
 }
 export default function Learning(){
   const [data,setData]=useState(null),[view,setView]=useState('home'),[error,setError]=useState(''),[busy,setBusy]=useState(false);
-  const [pages,setPages]=useState([]),[index,setIndex]=useState(0),[course,setCourse]=useState('plasma');
+  const [pages,setPages]=useState([]),[course,setCourse]=useState('plasma');
   const [exam,setExam]=useState(null),[report,setReport]=useState([]),[now,setNow]=useState(0);
   const tick=useRef(0),lock=useRef(false);
   async function run(fn){
@@ -47,7 +48,7 @@ export default function Learning(){
     }),15000);
     return ()=>clearInterval(timer);
   },[exam?.course,exam?.phase,exam?.closes]);
-  function read(k){run(async()=>{setPages(await api('read',{course:k}));setCourse(k);setIndex(0);setView('read')})}
+  function read(k){run(async()=>{setPages(await api('read',{course:k}));setCourse(k);setView('read')})}
   function start(k,phase){run(async()=>{const d=await api('start',{course:k,phase});setExam({...d,course:k,phase});setView('test')})}
   function save(j,v){run(async()=>{await api('save',{course:exam.course,phase:exam.phase,idx:j,choice:v});setExam({...exam,answers:{...exam.answers,[j]:v}})})}
   function submit(){if(confirm('Kirim jawaban akhir? Tes hanya dapat dikirim satu kali.'))run(async()=>{
@@ -61,7 +62,7 @@ export default function Learning(){
     if(enabled&&(!opens||!closes||opens>=closes))return setError('Waktu tutup harus setelah waktu buka.');
     run(async()=>{await api('schedule',{course:w.slug,phase:w.phase,opens,closes,enabled});await load();alert('Jadwal tersimpan.')})
   }
-  const page=pages[index];
+
   return <div className={css.learn}>
     <header><div><small>SMD 2.0 / SERTIFIKASI</small><h1>E-Learning ISPO</h1></div>
     <nav><button disabled={busy} onClick={back}>{view==='home'?'Perbarui status':'Kembali ke kelas'}</button>
@@ -81,16 +82,10 @@ export default function Learning(){
       })}</section>)}</div>
       <p>Soal dan pilihan jawaban diacak per akun. Jawaban tersimpan di server setiap kali pilihan berhasil direkam. Saat tes ditutup, soal kosong bernilai nol.</p>
     </>}
-    {view==='read'&&page&&<section>
-      <small>{courses[course]} · {index+1} / {pages.length}</small>
-      <h2>{page.lines[0]}</h2>
-      <select aria-label="Pilih bagian" value={index} onChange={e=>setIndex(+e.target.value)}>{pages.map((p,i)=><option key={i} value={i}>{i+1}. {p.lines[0]}</option>)}</select>
-      {page.lines.slice(1).map((v,i)=><p key={i}>{v}</p>)}
-      {!!page.table.length&&<div className={css.scroll}><table><tbody>{page.table.map((row,i)=><tr key={i}>{row.map((cell,j)=><td key={j}>{cell}</td>)}</tr>)}</tbody></table></div>}
-      <nav><button disabled={!index} onClick={()=>setIndex(index-1)}>Sebelumnya</button>
-      <button className={css.primary} disabled={index===pages.length-1} onClick={()=>setIndex(index+1)}>Berikutnya</button></nav>
+    {view==='read'&&<>
+      <SlideReader key={course} course={course} name={courses[course]} pages={pages}/>
       <p><a href="https://peraturan.go.id/files/perpres-no-16-tahun-2025.pdf" target="_blank" rel="noreferrer">Perpres 16/2025</a> · <a href="https://peraturan.go.id/files/permentan-no-33-tahun-2025.pdf" target="_blank" rel="noreferrer">Permentan 33/2025</a></p>
-    </section>}
+    </>}
     {view==='test'&&exam&&<section><h2>{courses[exam.course]} · {phases[exam.phase]}</h2>
       {now>=Date.parse(exam.closes)?<p>Waktu habis. Kembali ke kelas untuk melihat hasil.</p>:<>
       <div className={css.bar}>{Object.keys(exam.answers).length} / {exam.items.length} tersimpan · Tutup {fmt(exam.closes)} {busy?' · Menyimpan…':''}</div>

@@ -15,3 +15,23 @@
 .scroll{overflow:auto;margin:14px 0}.learn table{width:100%;border-collapse:collapse;min-width:540px}
 .learn td,.learn th{text-align:left;padding:12px;border-bottom:1px solid #d8e6dd}.learn table>tbody:first-child>tr:first-child,.learn th{background:#e5f2eb;font-weight:bold}
 .bar,.err{position:sticky;top:0;z-index:2;background:#fff0c9;padding:12px;border-radius:9px}.err{background:#ffe3db;color:#7f2416;z-index:3}
+
+.reader{margin-top:18px;background:#fff;border:1px solid #dae6df;border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.toolbar,.controls{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;flex-wrap:wrap}
+.toolbar select{flex:1;min-width:120px;width:160px;text-overflow:ellipsis}
+.stage{background:#0c2723;overflow:auto;position:relative;aspect-ratio:16/9;max-height:73vh;container-type:inline-size}
+.stage img{display:block;object-fit:contain;width:100%;height:100%;cursor:zoom-in;max-width:none}
+.zoom img{width:200%;height:auto;min-width:1100px;cursor:zoom-out}
+.reader progress{width:100%;height:6px;border:0;accent-color:#cea859;flex:none}
+.reader progress::-webkit-progress-bar{background:#dce8e0}
+.reader progress::-webkit-progress-value{background:#cf9d48}
+.expanded,.reader:fullscreen{position:fixed;inset:0;z-index:99999;border:0;border-radius:0;width:100%;height:100dvh;margin:0}
+.expanded .stage,.reader:fullscreen .stage{flex:1;min-height:0;max-height:none;aspect-ratio:auto}
+.notice{color:#fff;text-align:center;padding:12% 8px}
+.transcript,.hulu{padding:5%;background:white;min-height:100%}
+.hulu{display:flex;flex-direction:column;justify-content:center;background:#faf7ee;border-left:1.2cqw solid #cd9c4f}
+.hulu:nth-child(1){color:#103f34}
+.hulu h2{font:700 clamp(21px,3.6cqw,52px)/1.2 system-ui;margin:2% 0}
+.hulu p{font:400 clamp(16px,2.1cqw,33px)/1.4 system-ui;margin:1% 0}
+@media(max-width:680px){.toolbar,.controls{padding:8px;gap:6px}.toolbar b{width:100%}.reader button,.reader select{font-size:13px;padding:9px 7px}.stage:has(.transcript),.stage:has(.hulu){aspect-ratio:auto;min-height:300px}.controls b{font-size:13px}}
+@media(max-height:520px){.expanded .toolbar,.expanded .controls{padding:4px 10px}.expanded button,.expanded select{padding:4px 8px;font-size:13px}.expanded .toolbar b{display:none}}
