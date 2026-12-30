@@ -1,32 +1,63 @@
 'use client';
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {supabase} from '../../lib/supabaseClient';
 import Learning from './Learning';
 import css from './learning.module.css';
 
+const storageKey='smd.learning.invite';
 export default function GuestPage(){
-  const [key,setKey]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+  const [key,setKey]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(true);
+  const pending=useRef(false);
   function exit(message=''){
-    sessionStorage.removeItem('smd.learning.invite');setKey('');setError(message)
+    try{sessionStorage.removeItem(storageKey)}catch{}
+    setKey('');setError(message)
   }
-  async function enter(passcode){
-    setBusy(true);setError('');
+  useEffect(()=>{
+    let live=true;
+    async function resume(){
+      try{
+        const passcode=sessionStorage.getItem(storageKey);
+        if(!passcode)return;
+        const {data,error}=await supabase.rpc('smd_guest_learning',{passcode,task:'home',payload:{}});
+        if(!live)return;
+        if(error||!data?.guest_name){
+          if(error?.message.includes('Kode tidak valid'))exit('Sesi sebelumnya berakhir. Silakan daftar kembali.');
+          else setError('Sesi belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.');
+        }else setKey(passcode)
+      }catch{if(live)setError('Sesi tidak dapat dimuat. Pastikan penyimpanan browser aktif.')}
+      finally{if(live)setBusy(false)}
+    }
+    resume();return ()=>{live=false}
+  },[]);
+  async function enter(e){
+    e.preventDefault();
+    if(pending.current)return;
+    const fields=new FormData(e.currentTarget);
+    const input=Object.fromEntries([...fields].map(([k,v])=>[k,v.trim()]));
+    if(Object.values(input).some(v=>!v))return setError('Lengkapi nama, jabatan, dan unit.');
+    pending.current=true;setBusy(true);setError('');
     try{
-      const {data,error}=await supabase.rpc('smd_guest_learning',{passcode,task:'home',payload:{}});
-      if(error||!data?.guest_name)return exit('Kode tidak berlaku. Periksa kode atau hubungi admin pelatihan.');
-      sessionStorage.setItem('smd.learning.invite',passcode);setKey(passcode)
-    }catch{setError('Koneksi gagal. Coba lagi.')}finally{setBusy(false)}
+      sessionStorage.setItem('smd.storage.check','1');sessionStorage.removeItem('smd.storage.check');
+      const {data,error}=await supabase.rpc('smd_guest_join',input);
+      if(error||!data){
+        setError(error?.code==='P0001'?error.message:'Pendaftaran belum berhasil. Periksa koneksi dan coba kembali.');
+        return
+      }
+      sessionStorage.setItem(storageKey,data);setKey(data)
+    }catch{setError('Periksa koneksi dan izinkan penyimpanan browser, lalu coba kembali.')}
+    finally{pending.current=false;setBusy(false)}
   }
-  useEffect(()=>{const code=sessionStorage.getItem('smd.learning.invite');if(code)enter(code)},[]);
   if(key)return <Learning guestCode={key} onExit={exit}/>;
   return <main className={css.learn}><section className={css.guest}>
     <small>AKSES TAMU</small><h1>E-Learning</h1>
-    <p>Gunakan kode pribadi dari admin pelatihan untuk membuka materi dan tes tanpa akun SMD.</p>
-    <form onSubmit={e=>{e.preventDefault();enter(new FormData(e.currentTarget).get('code').trim())}}>
-      <label>Kode undangan<input autoComplete="off" name="code" required placeholder="Tempel kode dari admin" maxLength={64}/></label>
-      <button className={css.primary} disabled={busy}>{busy?'Memeriksa…':'Masuk sebagai tamu'}</button>
+    <p>Isi identitas untuk membaca materi dan mengikuti tes. Admin pelatihan dapat melihat identitas dan hasil tes Anda.</p>
+    <form onSubmit={enter}>
+      <label>Nama lengkap<input autoComplete="name" name="full_name" required placeholder="Nama peserta" maxLength={90}/></label>
+      <label>Jabatan<input autoComplete="organization-title" name="position_name" required placeholder="Contoh: Asisten Plasma" maxLength={80}/></label>
+      <label>Unit<input autoComplete="organization" name="unit_name_input" required placeholder="Nama unit, PT, atau koperasi" maxLength={80}/></label>
+      {error&&<p role="alert">{error}</p>}
+      <button className={css.primary} disabled={busy}>{busy?'Memproses…':'Masuk E-Learning'}</button>
     </form>
-    {error&&<p role="alert">{error}</p>}
-    <p>Gunakan kode yang sama untuk melanjutkan tes. Pilih Keluar setelah selesai jika memakai perangkat bersama.</p>
+    <p>Gunakan tab yang sama untuk pre-test dan post-test. Menutup tab atau keluar akan mengakhiri akses ke sesi ini.</p>
   </section></main>
 }

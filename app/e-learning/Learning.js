@@ -15,7 +15,7 @@ export default function Learning({guestCode='',onExit}){
   async function api(task,payload={}) {
   if(guestCode){
     const {data,error}=await supabase.rpc('smd_guest_learning',{passcode:guestCode,task,payload});
-    if(error){if(error.message.includes('Kode tidak valid'))onExit(error.message);throw Error(error.message)}
+    if(error){if(error.message.includes('Kode tidak valid'))onExit("Sesi tamu telah berakhir.");throw Error(error.message)}
     return data;
   }
   const {data,error}=await supabase.rpc('smd_learning_v1',{task,payload});
@@ -57,7 +57,7 @@ export default function Learning({guestCode='',onExit}){
   },[exam?.course,exam?.phase,exam?.closes]);
   useEffect(()=>{
     if(!guestCode||!data?.expires)return;
-    const timer=setInterval(()=>{if(tick.current+performance.now()>=Date.parse(data.expires))onExit('Masa berlaku kode telah berakhir.')},1000);
+    const timer=setInterval(()=>{if(tick.current+performance.now()>=Date.parse(data.expires))onExit('Masa berlaku sesi telah berakhir.')},1000);
     const recheck=setInterval(()=>{if(!exam)run(load)},60000);
     return ()=>{clearInterval(timer);clearInterval(recheck)}
   },[guestCode,data?.expires,!!exam]);
@@ -79,7 +79,7 @@ export default function Learning({guestCode='',onExit}){
   return <div className={css.learn}>
     <header><div><small>{guestCode?'TAMU · '+(data?.guest_name||'PESERTA'):'SMD 2.0'}</small><h1>E-Learning</h1></div>
     <nav><button disabled={busy} onClick={back}>{view==='home'?'Perbarui status':'Kembali ke kelas'}</button>
-    {guestCode&&<button onClick={()=>onExit()}>Keluar</button>}
+    {guestCode&&<button onClick={()=>{if(confirm('Keluar dari E-Learning? Gunakan tab ini sampai semua tes selesai. Sesi ini tidak bisa dibuka kembali setelah keluar.'))onExit()}}>Keluar</button>}
     {!guestCode&&data?.admin&&view==='home'&&<><button disabled={busy} onClick={()=>setView('guests')}>Akses tamu</button><button disabled={busy} onClick={()=>setView('schedule')}>Atur jadwal</button><button disabled={busy} onClick={()=>run(async()=>{setReport([...(await api('report')),...(await invitations('report'))]);setView('report')})}>Hasil peserta</button></>}</nav></header>
     {error&&<div className={css.err} role="alert">{error}</div>}
     {view==='guests'&&!guestCode&&data?.admin&&<Guests/>}
@@ -95,7 +95,7 @@ export default function Learning({guestCode='',onExit}){
         <p>{w.opens&&w.closes?<>{fmt(w.opens)}<br/>sampai {fmt(w.closes)}</>:'Jadwal belum ditetapkan'}</p>
         <button disabled={busy||!['Mulai','Lanjutkan'].includes(state)} onClick={()=>start(k,phase)}>{state}{w.score!=null?' · Nilai '+w.score:''}</button></article>
       })}</section>)}</div>
-      <p>Soal dan pilihan jawaban diacak per akun. Jawaban tersimpan di server setiap kali pilihan berhasil direkam. Saat tes ditutup, soal kosong bernilai nol.</p>
+      <p>{guestCode?'Pertahankan tab ini sampai pre-test dan post-test selesai.':'Soal dan pilihan jawaban diacak per akun.'} Jawaban tersimpan di server setiap kali pilihan berhasil direkam. Saat tes ditutup, soal kosong bernilai nol.</p>
     </>}
     {view==='read'&&<>
       <SlideReader guestCode={guestCode} key={course} course={course} name={courses[course]} pages={pages}/>
